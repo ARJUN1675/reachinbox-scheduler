@@ -6,6 +6,7 @@ interface AuthContextType {
   user: User | null;
   token: string | null;
   loading: boolean;
+  loginWithGoogleCredential: (credential: string) => Promise<void>;
   loginWithGoogle: (email?: string, name?: string, avatar?: string) => Promise<void>;
   loginWithEmail: (email: string, password?: string) => Promise<void>;
   logout: () => void;
@@ -25,7 +26,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(res.user);
       } catch (err) {
         console.warn("[Auth] Session check:", err);
-        // Fallback or leave user null
       } finally {
         setLoading(false);
       }
@@ -33,6 +33,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     initAuth();
   }, [token]);
+
+  const loginWithGoogleCredential = async (credential: string) => {
+    setLoading(true);
+    try {
+      const res = await authApi.loginWithGoogleCredential(credential);
+      localStorage.setItem("auth_token", res.token);
+      setToken(res.token);
+      setUser(res.user);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const loginWithGoogle = async (
     email = "oliver.brown@domain.io",
@@ -74,7 +86,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, loginWithGoogle, loginWithEmail, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        loading,
+        loginWithGoogleCredential,
+        loginWithGoogle,
+        loginWithEmail,
+        logout,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

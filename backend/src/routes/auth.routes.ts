@@ -1,5 +1,5 @@
 import { Router, Request, Response } from "express";
-import { loginOrRegisterGoogleUser, loginWithEmail } from "../services/auth.service";
+import { loginOrRegisterGoogleUser, loginWithEmail, verifyGoogleIdToken } from "../services/auth.service";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth.middleware";
 import prisma from "../db/client";
 
@@ -7,9 +7,23 @@ const router = Router();
 
 router.post("/google", async (req: Request, res: Response) => {
   try {
-    const { email, name, avatar, googleId } = req.body;
+    const { credential, email, name, avatar, googleId } = req.body;
+
+    // Real Google OAuth Credential Verification
+    if (credential) {
+      const googleProfile = await verifyGoogleIdToken(credential);
+      const result = await loginOrRegisterGoogleUser({
+        email: googleProfile.email,
+        name: googleProfile.name,
+        avatar: googleProfile.avatar,
+        googleId: googleProfile.googleId,
+      });
+      return res.json(result);
+    }
+
+    // Direct payload fallback
     if (!email) {
-      return res.status(400).json({ error: "Email is required" });
+      return res.status(400).json({ error: "Google credential or email is required" });
     }
 
     const result = await loginOrRegisterGoogleUser({
@@ -21,7 +35,8 @@ router.post("/google", async (req: Request, res: Response) => {
 
     return res.json(result);
   } catch (err: any) {
-    return res.status(500).json({ error: err.message });
+    console.error("[Auth Routes] Google login error:", err.message);
+    return res.status(400).json({ error: "Google authentication failed: " + err.message });
   }
 });
 
