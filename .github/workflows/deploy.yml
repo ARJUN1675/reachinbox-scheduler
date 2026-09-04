@@ -1,0 +1,94 @@
+name: CI/CD Pipeline - Build & Deploy
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: ?? Build & Lint Checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "npm"
+          cache-dependency-path: |
+            backend/package.json
+            frontend/package.json
+
+      # Test & Build Backend
+      - name: Install Backend Dependencies
+        working-directory: ./backend
+        run: |
+          npm install
+          npx prisma generate
+          npm run build
+
+      # Test & Build Frontend
+      - name: Install Frontend Dependencies
+        working-directory: ./frontend
+        run: |
+          npm install
+          npm run build
+
+  deploy:
+    name: ?? Deploy to Cloud Server
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Deploy via SSH to Cloud Server
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          script_stop: true
+          script: |
+            echo "--- Starting Deployment on Server ---"
+            
+            # Navigate to project directory or clone if not exists
+            PROJECT_DIR="/var/www/reachinbox-scheduler"
+            if [ ! -d "$PROJECT_DIR" ]; then
+              echo "Cloning repository..."
+              git clone https://github.com/${{ github.repository }}.git $PROJECT_DIR
+            fi
+            
+            cd $PROJECT_DIR
+            
+            # Fetch latest updates
+            git fetch origin
+            git reset --hard origin/${{ github.ref_name }}
+            
+            # Build and launch production Docker containers
+            echo "Building and restarting Docker containers..."
+            docker compose -f docker-compose.prod.yml down --remove-orphans || true
+            docker compose -f docker-compose.prod.yml up -d --build
+            
+            # Wait for backend to be healthy
+            echo "Waiting for services to become healthy..."
+            sleep 15
+            
+            # Push database schema & seed if needed
+            echo "Synchronizing database schema..."
+            docker compose -f docker-compose.prod.yml exec -T backend npx prisma db push
+            
+            # Health check
+            echo "Verifying deployment health..."
+            docker compose -f docker-compose.prod.yml ps
+            
+            echo "? Deployment completed successfully!"

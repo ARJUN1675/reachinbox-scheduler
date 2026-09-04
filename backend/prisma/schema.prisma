@@ -1,0 +1,81 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String     @id @default(uuid())
+  email           String     @unique
+  name            String
+  avatar          String?
+  passwordHash    String?
+  googleId        String?
+  slackWebhookUrl String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  emailJobs       EmailJob[]
+}
+
+model Sender {
+  id        String     @id @default(uuid())
+  name      String
+  email     String     @unique
+  host      String
+  port      Int
+  secure    Boolean    @default(false)
+  user      String
+  pass      String
+  isDefault Boolean    @default(false)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  emailJobs EmailJob[]
+}
+
+model EmailJob {
+  id                  String    @id @default(uuid())
+  userId              String
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  senderId            String?
+  sender              Sender?   @relation(fields: [senderId], references: [id], onDelete: SetNull)
+  senderEmail         String
+  senderName          String?
+  recipientEmail      String
+  recipientName       String?
+  subject             String
+  body                String
+  status              String    @default("SCHEDULED") // SCHEDULED, PROCESSING, SENT, FAILED, CANCELLED
+  scheduledFor        DateTime
+  sentAt              DateTime?
+  delayBetweenSeconds Int       @default(2)
+  hourlyLimit         Int       @default(100)
+  etherealPreviewUrl  String?
+  etherealMessageId   String?
+  bullmqJobId         String?
+  errorMessage        String?
+  retryCount          Int       @default(0)
+  rescheduledCount    Int       @default(0)
+  starred             Boolean   @default(false)
+  batchId             String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([userId, status])
+  @@index([scheduledFor])
+  @@index([senderEmail])
+}
+
+model RateLimitLog {
+  id            String   @id @default(uuid())
+  senderEmail   String
+  hourWindow    String
+  count         Int
+  limit         Int
+  notifiedSlack Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  @@index([senderEmail, hourWindow])
+}
