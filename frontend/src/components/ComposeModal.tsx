@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { Sender } from "../types";
 import { senderApi, emailApi } from "../lib/api";
+import { useAuth } from "../context/AuthContext";
 
 interface ComposeModalProps {
   isOpen: boolean;
@@ -34,8 +35,9 @@ interface ComposeModalProps {
 }
 
 export const ComposeModal: React.FC<ComposeModalProps> = ({ isOpen, onClose, onSuccess }) => {
+  const { user } = useAuth();
   const [senders, setSenders] = useState<Sender[]>([]);
-  const [selectedSender, setSelectedSender] = useState<string>("oliver.brown@domain.io");
+  const [selectedSender, setSelectedSender] = useState<string>(user?.email || "oliver.brown@domain.io");
   const [recipient, setRecipient] = useState("");
   const [recipientsList, setRecipientsList] = useState<Array<{ email: string; name?: string }>>([]);
   const [subject, setSubject] = useState("");
@@ -57,13 +59,18 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({ isOpen, onClose, onS
         .getSenders()
         .then((res) => {
           setSenders(res.senders);
-          if (res.senders.length > 0 && !selectedSender) {
-            setSelectedSender(res.senders[0].email);
+          if (res.senders.length > 0) {
+            const userSender = user?.email && res.senders.find((s) => s.email === user.email);
+            if (userSender) {
+              setSelectedSender(userSender.email);
+            } else if (!selectedSender) {
+              setSelectedSender(res.senders[0].email);
+            }
           }
         })
         .catch(console.error);
     }
-  }, [isOpen]);
+  }, [isOpen, user]);
 
   if (!isOpen) return null;
 

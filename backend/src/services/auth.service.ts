@@ -98,6 +98,26 @@ export async function loginOrRegisterGoogleUser(data: {
     });
   }
 
+  // Ensure a Sender entry exists for the user's email so it appears in Compose "From" list
+  try {
+    await prisma.sender.upsert({
+      where: { email: user.email },
+      update: { name: user.name },
+      create: {
+        name: user.name,
+        email: user.email,
+        host: "smtp.ethereal.email",
+        port: 587,
+        secure: false,
+        user: user.email.split("@")[0] + "_ethereal",
+        pass: "ethereal_pass",
+        isDefault: false,
+      },
+    });
+  } catch (err: any) {
+    console.warn("[Auth] Failed to auto-create sender:", err.message);
+  }
+
   const token = generateToken({ id: user.id, email: user.email, name: user.name });
   return { user, token };
 }
@@ -122,6 +142,26 @@ export async function loginWithEmail(email: string, password?: string) {
     if (!isMatch) {
       throw new Error("Invalid credentials");
     }
+  }
+
+  // Ensure a Sender entry exists for the user's email so it appears in Compose "From" list
+  try {
+    await prisma.sender.upsert({
+      where: { email: user.email },
+      update: { name: user.name },
+      create: {
+        name: user.name,
+        email: user.email,
+        host: "smtp.ethereal.email",
+        port: 587,
+        secure: false,
+        user: user.email.split("@")[0] + "_ethereal",
+        pass: "ethereal_pass",
+        isDefault: false,
+      },
+    });
+  } catch (err: any) {
+    console.warn("[Auth] Failed to auto-create sender:", err.message);
   }
 
   const token = generateToken({ id: user.id, email: user.email, name: user.name });
