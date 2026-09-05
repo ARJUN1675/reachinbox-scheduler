@@ -1,6 +1,7 @@
 import prisma from "../db/client";
 import { emailQueue } from "./queue.service";
 import { indexEmailDocument } from "./elastic.service";
+import { sendEmailViaSmtp } from "./smtp.service";
 
 export interface ScheduleEmailPayload {
   userId: string;
@@ -37,17 +38,70 @@ export async function scheduleEmail(payload: ScheduleEmailPayload) {
     recipientName,
     subject,
     body,
-    scheduledFor = new Date(),
+    scheduledFor,
     delayBetweenSeconds = 2,
     hourlyLimit = 100,
     batchId,
   } = payload;
 
-  const scheduledDate = new Date(scheduledFor);
   const now = Date.now();
+  const scheduledDate = scheduledFor ? new Date(scheduledFor) : new Date();
   const delayMs = Math.max(0, scheduledDate.getTime() - now);
 
-  // 1. Create DB record
+  // --- SEND NOW PATH: no future delay (<5s), send immediately synchronously ---
+  if (delayMs < 5000) {
+    const emailJob = await prisma.emailJob.create({
+      data: {
+        userId,
+        senderEmail,
+        senderName,
+        recipientEmail,
+        recipientName,
+        subject,
+        body,
+        status: "PROCESSING",
+        scheduledFor: scheduledDate,
+        delayBetweenSeconds,
+        hourlyLimit,
+        batchId,
+      },
+    });
+
+    try {
+      const sendResult = await sendEmailViaSmtp({
+        senderEmail,
+        senderName,
+        recipientEmail,
+        recipientName,
+        subject,
+        body,
+      });
+
+      const sentAt = new Date();
+      const completedJob = await prisma.emailJob.update({
+        where: { id: emailJob.id },
+        data: {
+          status: "SENT",
+          sentAt,
+          etherealPreviewUrl: sendResult.previewUrl,
+          etherealMessageId: sendResult.messageId,
+        },
+      });
+
+      await indexEmailDocument(completedJob);
+      console.log(`[Email] Sent immediately: ${emailJob.id} → ${recipientEmail}`);
+      return completedJob;
+    } catch (err: any) {
+      const failedJob = await prisma.emailJob.update({
+        where: { id: emailJob.id },
+        data: { status: "FAILED", errorMessage: err.message },
+      });
+      await indexEmailDocument(failedJob);
+      throw err;
+    }
+  }
+
+  // --- SCHEDULED PATH: future time, use BullMQ queue ---
   const emailJob = await prisma.emailJob.create({
     data: {
       userId,
@@ -65,31 +119,18 @@ export async function scheduleEmail(payload: ScheduleEmailPayload) {
     },
   });
 
-  // 2. Add to BullMQ with deterministic jobId to guarantee idempotency
   await emailQueue.add(
     "send-email",
-    {
-      emailJobId: emailJob.id,
-      senderEmail,
-      recipientEmail,
-      subject,
-      userId,
-    },
-    {
-      delay: delayMs,
-      jobId: emailJob.id,
-    }
+    { emailJobId: emailJob.id, senderEmail, recipientEmail, subject, userId },
+    { delay: delayMs, jobId: emailJob.id }
   );
 
-  // 3. Update BullMQ Job ID reference in DB
   await prisma.emailJob.update({
     where: { id: emailJob.id },
     data: { bullmqJobId: emailJob.id },
   });
 
-  // 4. Index in Elasticsearch
   await indexEmailDocument(emailJob);
-
   return emailJob;
 }
 
