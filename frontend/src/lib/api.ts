@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import axios from "axios";
 import { User, Sender, EmailJob, EmailCounts, SlackStatus } from "../types";
 
