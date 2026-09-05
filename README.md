@@ -1,5 +1,5 @@
 # ReachInbox Full-Stack Email Job Scheduler
-link: reachinbox-scheduler-psi.vercel.app
+link: [reachinbox-scheduler-psi.vercel.app](https://reachinbox-scheduler-psi.vercel.app/)
 
 A production-grade, fault-tolerant email scheduling and delivery platform designed for high scale, zero data loss, strict throttling, hourly rate limiting, Slack alerting, and full-text search indexing via Elasticsearch.
 
