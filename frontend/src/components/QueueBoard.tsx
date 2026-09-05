@@ -2,7 +2,11 @@ import React from "react";
 import { ExternalLink, RefreshCw, Activity, CheckCircle, Clock, AlertCircle } from "lucide-react";
 
 export const QueueBoard: React.FC = () => {
-  const bullBoardUrl = "http://localhost:5000/admin/queues";
+  const backendBase = import.meta.env.VITE_API_BASE_URL
+    ? import.meta.env.VITE_API_BASE_URL.replace(/\/api\/?$/, "")
+    : (import.meta.env.DEV ? "http://localhost:5000" : "https://reachinbox-scheduler-production-1b5f.up.railway.app");
+  
+  const bullBoardUrl = `${backendBase}/admin/queues`;
 
   return (
     <div className="flex-1 bg-gray-50 flex flex-col h-[calc(100vh-64px)] overflow-hidden">
