@@ -1,13 +1,19 @@
 import { Client } from "@elastic/elasticsearch";
 import { config } from "./env";
 
-export const esClient = new Client({
-  node: config.elasticsearch.node,
-});
+const isValidEsUrl = typeof config.elasticsearch.node === "string" && (config.elasticsearch.node.startsWith("http://") || config.elasticsearch.node.startsWith("https://"));
+
+export const esClient = isValidEsUrl
+  ? new Client({ node: config.elasticsearch.node })
+  : (null as unknown as Client);
 
 export const ES_INDEX = config.elasticsearch.index;
 
 export async function initElasticsearchIndex() {
+  if (!esClient) {
+    console.log("[Elasticsearch] Client disabled or unconfigured. Skipping index initialization.");
+    return;
+  }
   try {
     const exists = await esClient.indices.exists({ index: ES_INDEX });
     if (!exists) {

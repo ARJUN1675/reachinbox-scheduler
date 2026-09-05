@@ -2,6 +2,7 @@ import { esClient, ES_INDEX } from "../config/elastic";
 import prisma from "../db/client";
 
 export async function indexEmailDocument(email: any) {
+  if (!esClient) return;
   try {
     await esClient.index({
       index: ES_INDEX,
@@ -37,6 +38,10 @@ export async function searchEmailDocuments(
   const { userId, status, limit = 50, offset = 0 } = options;
 
   try {
+    if (!esClient) {
+      throw new Error("Elasticsearch is disabled");
+    }
+
     const mustClauses: any[] = [];
 
     if (userId) {
