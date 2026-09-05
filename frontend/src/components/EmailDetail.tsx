@@ -135,41 +135,31 @@ export const EmailDetail: React.FC<EmailDetailProps> = ({
           dangerouslySetInnerHTML={{ __html: email.body }}
         />
 
-        {/* Attachments Section (matching Figma Screenshot 5: Tennis_Coach_Profile cards) */}
-        <div className="pt-6 border-t border-gray-100">
-          <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-4 flex items-center gap-1.5">
-            <Paperclip className="w-3.5 h-3.5" />
-            <span>Attachments (2)</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Attachment Card 1 */}
-            <div className="border border-gray-200 rounded-xl overflow-hidden hover:border-gray-300 transition-colors bg-white">
-              <div className="h-32 bg-gradient-to-br from-blue-500 to-sky-600 flex items-center justify-center text-white relative">
-                <span className="text-4xl">??</span>
-              </div>
-              <div className="p-3">
-                <div className="text-xs font-semibold text-gray-800 truncate">
-                  Tennis_Coach_Profile.png
-                </div>
-                <div className="text-[11px] text-gray-400 mt-0.5">1.2 MB</div>
-              </div>
+        {/* Attachments Section (matching Figma Screenshot 5 if attachments are present) */}
+        {email.attachments && (email.attachments as any[]).length > 0 && (
+          <div className="pt-6 border-t border-gray-100">
+            <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-4 flex items-center gap-1.5">
+              <Paperclip className="w-3.5 h-3.5" />
+              <span>Attachments ({(email.attachments as any[]).length})</span>
             </div>
 
-            {/* Attachment Card 2 */}
-            <div className="border border-gray-200 rounded-xl overflow-hidden hover:border-gray-300 transition-colors bg-white">
-              <div className="h-32 bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white relative">
-                <span className="text-4xl">??</span>
-              </div>
-              <div className="p-3">
-                <div className="text-xs font-semibold text-gray-800 truncate">
-                  Tennis_Coach_Profile2.png
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {(email.attachments as any[]).map((att: any, idx: number) => (
+                <div key={idx} className="border border-gray-200 rounded-xl overflow-hidden hover:border-gray-300 transition-colors bg-white">
+                  <div className="h-32 bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white relative">
+                    <Paperclip className="w-8 h-8 opacity-80" />
+                  </div>
+                  <div className="p-3">
+                    <div className="text-xs font-semibold text-gray-800 truncate">
+                      {att.filename || att.name || `Attachment-${idx + 1}`}
+                    </div>
+                    <div className="text-[11px] text-gray-400 mt-0.5">{att.size || "1.2 MB"}</div>
+                  </div>
                 </div>
-                <div className="text-[11px] text-gray-400 mt-0.5">1.2 MB</div>
-              </div>
+              ))}
             </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

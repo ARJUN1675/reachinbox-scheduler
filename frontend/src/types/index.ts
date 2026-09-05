@@ -34,6 +34,7 @@ export interface EmailJob {
   errorMessage?: string | null;
   starred?: boolean;
   rescheduledCount?: number;
+  attachments?: any[];
   createdAt: string;
 }
 
