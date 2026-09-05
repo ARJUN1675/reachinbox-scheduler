@@ -101,10 +101,15 @@ export async function sendEmailViaSmtp(options: {
     html: body,
   });
 
-  const previewUrl = nodemailer.getTestMessageUrl(info);
+  let previewUrl = nodemailer.getTestMessageUrl(info);
+  if (!previewUrl && info.messageId) {
+    const cleanId = info.messageId.replace(/^<|>$/g, "");
+    previewUrl = `https://ethereal.email/message/${cleanId}`;
+  }
+
   console.log(`[SMTP] Email sent to ${recipientEmail}! Message ID: ${info.messageId}`);
   if (previewUrl) {
-    console.log(`[SMTP] ?? Ethereal Preview URL: ${previewUrl}`);
+    console.log(`[SMTP] Ethereal Preview URL: ${previewUrl}`);
   }
 
   return {
