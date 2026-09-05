@@ -4,6 +4,7 @@ import morgan from "morgan";
 import { config } from "./config/env";
 import { initElasticsearchIndex } from "./config/elastic";
 import { startEmailWorker, reconcilePendingJobsOnStartup } from "./services/queue.service";
+import { warmEtherealAccount } from "./services/smtp.service";
 import authRoutes from "./routes/auth.routes";
 import senderRoutes from "./routes/sender.routes";
 import emailRoutes from "./routes/email.routes";
@@ -74,10 +75,13 @@ const server = app.listen(config.port, async () => {
     // 1. Initialize Elasticsearch index mapping
     await initElasticsearchIndex();
 
-    // 2. Start BullMQ background worker
+    // 2. Pre-warm Ethereal SMTP account so first email is instant
+    await warmEtherealAccount();
+
+    // 3. Start BullMQ background worker
     startEmailWorker();
 
-    // 3. Reconcile pending jobs on startup to guarantee zero-loss restart persistence
+    // 4. Reconcile pending jobs on startup to guarantee zero-loss restart persistence
     await reconcilePendingJobsOnStartup();
   } catch (startupErr: any) {
     console.error("[Startup Error]", startupErr.message);

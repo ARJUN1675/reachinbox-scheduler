@@ -5,9 +5,22 @@ import prisma from "../db/client";
 const transporters: Map<string, Transporter> = new Map();
 let sharedEtherealAccount: nodemailer.TestAccount | null = null;
 
+// Pre-warm Ethereal account — call this on server startup
+export async function warmEtherealAccount(): Promise<void> {
+  try {
+    if (!sharedEtherealAccount) {
+      console.log("[SMTP] Pre-warming Ethereal test account...");
+      sharedEtherealAccount = await nodemailer.createTestAccount();
+      console.log(`[SMTP] Ethereal ready: ${sharedEtherealAccount.user}`);
+    }
+  } catch (err: any) {
+    console.warn("[SMTP] Could not pre-warm Ethereal account:", err.message);
+  }
+}
+
 async function getOrCreateEtherealAccount(): Promise<nodemailer.TestAccount> {
   if (!sharedEtherealAccount) {
-    console.log("[SMTP] Provisioning real Ethereal test account from Ethereal servers...");
+    console.log("[SMTP] Provisioning Ethereal test account...");
     sharedEtherealAccount = await nodemailer.createTestAccount();
     console.log(`[SMTP] Provisioned Ethereal account: ${sharedEtherealAccount.user}`);
   }
@@ -20,7 +33,42 @@ export async function getTransporterForSender(senderEmail: string): Promise<{ tr
     where: { email: senderEmail },
   });
 
-  // Check if sender has custom, non-dummy credentials
+  // Check if sender has real stored Ethereal credentials from a previous run
+  const hasStoredEthereal =
+    senderRecord?.user &&
+    senderRecord?.pass &&
+    senderRecord.user.includes("@ethereal.email");
+
+  if (hasStoredEthereal && senderRecord) {
+    // Reuse stored Ethereal credentials — no network call needed
+    let transporter = transporters.get("ethereal_active");
+    if (!transporter) {
+      transporter = nodemailer.createTransport({
+        host: "smtp.ethereal.email",
+        port: 587,
+        secure: false,
+        auth: {
+          user: senderRecord.user!,
+          pass: senderRecord.pass!,
+        },
+      });
+      transporters.set("ethereal_active", transporter);
+      // Also restore in-memory account object
+      sharedEtherealAccount = {
+        user: senderRecord.user!,
+        pass: senderRecord.pass!,
+        smtp: { host: "smtp.ethereal.email", port: 587, secure: false },
+        imap: { host: "imap.ethereal.email", port: 993, secure: true },
+        pop3: { host: "pop3.ethereal.email", port: 995, secure: true },
+        web: "https://ethereal.email",
+      };
+    }
+    const senderName = senderRecord.name || senderEmail.split("@")[0].replace(".", " ");
+    const senderFrom = `"${senderName}" <${senderEmail}>`;
+    return { transporter, senderFrom };
+  }
+
+  // Check if sender has non-dummy real custom credentials
   const hasValidCustomAuth =
     senderRecord &&
     senderRecord.user &&
@@ -46,7 +94,7 @@ export async function getTransporterForSender(senderEmail: string): Promise<{ tr
     return { transporter, senderFrom };
   }
 
-  // Otherwise, use real Ethereal test account
+  // Otherwise, use (pre-warmed) Ethereal test account
   let etherealTransporter = transporters.get("ethereal_active");
   if (!etherealTransporter) {
     const etherealAccount = await getOrCreateEtherealAccount();
@@ -61,7 +109,7 @@ export async function getTransporterForSender(senderEmail: string): Promise<{ tr
     });
     transporters.set("ethereal_active", etherealTransporter);
 
-    // Update the sender in DB with the real credentials so it's stored
+    // Store credentials in DB so next request doesn't need to create again
     if (senderRecord) {
       await prisma.sender.update({
         where: { id: senderRecord.id },
@@ -69,7 +117,7 @@ export async function getTransporterForSender(senderEmail: string): Promise<{ tr
           user: etherealAccount.user,
           pass: etherealAccount.pass,
         },
-      });
+      }).catch(() => {});
     }
   }
 
