@@ -21,11 +21,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     const initAuth = async () => {
+      if (!token) {
+        setUser(null);
+        setLoading(false);
+        return;
+      }
       try {
         const res = await authApi.getMe();
         setUser(res.user);
       } catch (err) {
-        console.warn("[Auth] Session check:", err);
+        console.warn("[Auth] Session check failed, clearing token:", err);
+        localStorage.removeItem("auth_token");
+        setToken(null);
+        setUser(null);
       } finally {
         setLoading(false);
       }
