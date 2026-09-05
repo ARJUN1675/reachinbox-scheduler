@@ -15,7 +15,6 @@ Built to mirror the official Figma specifications with a pixel-perfect React/Tai
                                ¦  Figma Pixel-Perfect Dashboard & Compose ¦
                                +-----------------------------------------+
                                                     ¦ HTTP / REST
-                                                    ?
                                +-----------------------------------------+
                                ¦       Express.js TypeScript Backend      ¦
                                ¦   - Routes & Controllers                ¦
@@ -24,7 +23,6 @@ Built to mirror the official Figma specifications with a pixel-perfect React/Tai
                                +-----------------------------------------+
                                        ¦            ¦            ¦
             +--------------------------+            ¦            +-------------------------+
-            ?                                       ?                                      ?
 +-----------------------+               +-----------------------+              +-----------------------+
 ¦  PostgreSQL (Prisma)  ¦               ¦   BullMQ + Redis 7    ¦              ¦  Elasticsearch 8.x    ¦
 ¦  - EmailJob State     ¦               ¦   - Persistent Queue  ¦              ¦  - Full-Text Search   ¦
@@ -32,7 +30,6 @@ Built to mirror the official Figma specifications with a pixel-perfect React/Tai
 ¦  - RateLimit Logs     ¦               ¦   - Atomic Windows    ¦              ¦  - Multi-match Index  ¦
 +-----------------------+               +-----------------------+              +-----------------------+
                                                     ¦
-                                                    ?
                                +-----------------------------------------+
                                ¦      BullMQ Background Workers          ¦
                                ¦  - Configurable Concurrency (env)       ¦
@@ -40,7 +37,6 @@ Built to mirror the official Figma specifications with a pixel-perfect React/Tai
                                ¦  - Zero-Drop Hourly Rate Limiting       ¦
                                +-----------------------------------------+
                                             ¦               ¦
-                                            ?               ?
                                +-----------------+   +------------------------+
                                ¦  Ethereal SMTP   ¦   ¦  Slack Webhook Alert   ¦
                                ¦  (Fake Test Box) ¦   ¦  (Live Rate-Limit Hit) ¦
