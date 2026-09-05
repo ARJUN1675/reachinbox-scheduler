@@ -1,11 +1,13 @@
 import axios from "axios";
 import { User, Sender, EmailJob, EmailCounts, SlackStatus } from "../types";
 
+const DEFAULT_BACKEND_URL = "https://reachinbox-scheduler-production-1b5f.up.railway.app/api";
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
   ? (import.meta.env.VITE_API_BASE_URL.endsWith("/api")
       ? import.meta.env.VITE_API_BASE_URL
       : `${import.meta.env.VITE_API_BASE_URL.replace(/\/$/, "")}/api`)
-  : "/api";
+  : (import.meta.env.DEV ? "/api" : DEFAULT_BACKEND_URL);
 
 const api = axios.create({
   baseURL: API_BASE_URL,
