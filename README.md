@@ -1,4 +1,4 @@
-# ?? ReachInbox Full-Stack Email Job Scheduler
+# ReachInbox Full-Stack Email Job Scheduler
 
 A production-grade, fault-tolerant email scheduling and delivery platform designed for high scale, zero data loss, strict throttling, hourly rate limiting, Slack alerting, and full-text search indexing via Elasticsearch.
 
@@ -6,58 +6,58 @@ Built to mirror the official Figma specifications with a pixel-perfect React/Tai
 
 ---
 
-## ?? Architecture & Design Highlights
+## Architecture & Design Highlights
 
 ```
                                +-----------------------------------------+
-                               ¦  Vite + React (TypeScript + Tailwind)  ¦
-                               ¦  Figma Pixel-Perfect Dashboard & Compose ¦
+                               Â¦  Vite + React (TypeScript + Tailwind)  Â¦
+                               Â¦  Figma Pixel-Perfect Dashboard & Compose Â¦
                                +-----------------------------------------+
-                                                    ¦ HTTP / REST
+                                                    Â¦ HTTP / REST
                                                     ?
                                +-----------------------------------------+
-                               ¦       Express.js TypeScript Backend      ¦
-                               ¦   - Routes & Controllers                ¦
-                               ¦   - Reconciler on Startup               ¦
-                               ¦   - Bull-Board Live Queue Monitor UI    ¦
+                               Â¦       Express.js TypeScript Backend      Â¦
+                               Â¦   - Routes & Controllers                Â¦
+                               Â¦   - Reconciler on Startup               Â¦
+                               Â¦   - Bull-Board Live Queue Monitor UI    Â¦
                                +-----------------------------------------+
-                                       ¦            ¦            ¦
-            +--------------------------+            ¦            +-------------------------+
+                                       Â¦            Â¦            Â¦
+            +--------------------------+            Â¦            +-------------------------+
             ?                                       ?                                      ?
 +-----------------------+               +-----------------------+              +-----------------------+
-¦  PostgreSQL (Prisma)  ¦               ¦   BullMQ + Redis 7    ¦              ¦  Elasticsearch 8.x    ¦
-¦  - EmailJob State     ¦               ¦   - Persistent Queue  ¦              ¦  - Full-Text Search   ¦
-¦  - Users & Senders    ¦               ¦   - Delayed Jobs      ¦              ¦  - Fast Filtering     ¦
-¦  - RateLimit Logs     ¦               ¦   - Atomic Windows    ¦              ¦  - Multi-match Index  ¦
+Â¦  PostgreSQL (Prisma)  Â¦               Â¦   BullMQ + Redis 7    Â¦              Â¦  Elasticsearch 8.x    Â¦
+Â¦  - EmailJob State     Â¦               Â¦   - Persistent Queue  Â¦              Â¦  - Full-Text Search   Â¦
+Â¦  - Users & Senders    Â¦               Â¦   - Delayed Jobs      Â¦              Â¦  - Fast Filtering     Â¦
+Â¦  - RateLimit Logs     Â¦               Â¦   - Atomic Windows    Â¦              Â¦  - Multi-match Index  Â¦
 +-----------------------+               +-----------------------+              +-----------------------+
-                                                    ¦
+                                                    Â¦
                                                     ?
                                +-----------------------------------------+
-                               ¦      BullMQ Background Workers          ¦
-                               ¦  - Configurable Concurrency (env)       ¦
-                               ¦  - Per-Sender Delay Pacing              ¦
-                               ¦  - Zero-Drop Hourly Rate Limiting       ¦
+                               Â¦      BullMQ Background Workers          Â¦
+                               Â¦  - Configurable Concurrency (env)       Â¦
+                               Â¦  - Per-Sender Delay Pacing              Â¦
+                               Â¦  - Zero-Drop Hourly Rate Limiting       Â¦
                                +-----------------------------------------+
-                                            ¦               ¦
+                                            Â¦               Â¦
                                             ?               ?
                                +-----------------+   +------------------------+
-                               ¦  Ethereal SMTP   ¦   ¦  Slack Webhook Alert   ¦
-                               ¦  (Fake Test Box) ¦   ¦  (Live Rate-Limit Hit) ¦
+                               Â¦  Ethereal SMTP   Â¦   Â¦  Slack Webhook Alert   Â¦
+                               Â¦  (Fake Test Box) Â¦   Â¦  (Live Rate-Limit Hit) Â¦
                                +-----------------+   +------------------------+
 ```
 
 ---
 
-## ?? Key Features Implemented
+## Key Features Implemented
 
-### 1. ?? Persistent Queue & Zero-Cron Guarantee
-* **Zero Cron Jobs**: Strictly adheres to the requirement—**no OS crontab**, no `node-cron`, no `agenda`.
+### 1. Persistent Queue & Zero-Cron Guarantee
+* **Zero Cron Jobs**: Strictly adheres to the requirementâ€”**no OS crontab**, no `node-cron`, no `agenda`.
 * **BullMQ Delayed Jobs**: All scheduled emails utilize BullMQ delayed jobs (`{ delay: targetTime - now, jobId: emailJob.id }`) persisted in Redis sorted sets (`zset`).
 * **Server Crash & Restart Resilience**:
   * If the server restarts, Redis retains all delayed jobs. Future scheduled emails fire at their exact target timestamp.
   * An automated startup reconciler inspects PostgreSQL for any unsent jobs and ensures Redis queue alignment with zero duplication (guaranteed by deterministic `jobId`).
 
-### 2. ?? Throughput, Concurrency & Smart Rate Limiting
+### 2. Throughput, Concurrency & Smart Rate Limiting
 * **Configurable Worker Concurrency**: Set via `WORKER_CONCURRENCY` (default: `5`). Workers process jobs safely in parallel without race conditions.
 * **Provider Delay Throttling**:
   * Configurable minimum delay (e.g. minimum 2 seconds between individual email sends) per sender account.
@@ -70,17 +70,17 @@ Built to mirror the official Figma specifications with a pixel-perfect React/Tai
   * When a sender hits their hourly limit, the backend automatically dispatches a rich Slack Block Kit notification with the sender email, limit count, and rescheduled time.
   * Connect via the dashboard UI using incoming webhooks or OAuth tokens. If disconnected, rate-limiting continues gracefully without crashing.
 
-### 3. ?? Elasticsearch 8.x Full-Text Search
+### 3. Elasticsearch 8.x Full-Text Search
 * All scheduled and sent emails are automatically indexed into Elasticsearch (`emails` index).
 * Real-time search bar queries Elasticsearch using fuzzy `multi_match` across `subject`, `body`, `recipientEmail`, and `senderEmail`.
 * Includes seamless fallback to PostgreSQL `ILIKE` if Elasticsearch is momentarily offline.
 
-### 4. ?? Multi-Sender Ethereal Fake SMTP
+### 4. Multi-Sender Ethereal Fake SMTP
 * Supports sending from multiple accounts (e.g., `Oliver Brown`, `Amanda Clark`, `ReachInbox Support`).
 * Automatically provisions official Ethereal test mailboxes via Nodemailer.
 * Captures and stores real Ethereal preview URLs (`https://ethereal.email/message/...`) so reviewers can view the rendered email and headers in a browser.
 
-### 5. ?? Pixel-Perfect Figma Dashboard
+### 5. Pixel-Perfect Figma Dashboard
 * **Screen 1 (Login)**: Google OAuth button + email/password fallback in clean ReachInbox aesthetic.
 * **Screen 2 & 4 (Main Dashboard)**: Sidebar with stylized "ONE" logo, Oliver Brown profile pill, rounded "Compose" button, "Scheduled" and "Sent" tabs with dynamic badge counts.
 * **Screen 3 (Compose Modal)**: "From" multi-sender selector, "To" lead parser with CSV lead upload, inline "Delay between 2 emails" and "Hourly Limit" controls, rich text formatting toolbar, and "Send Later" popover with date/time picker and presets ("Tomorrow", "Tomorrow, 10:00 AM", etc.).
@@ -89,7 +89,7 @@ Built to mirror the official Figma specifications with a pixel-perfect React/Tai
 
 ---
 
-## ??? Tech Stack
+## Tech Stack
 
 | Layer | Technology |
 |---|---|
@@ -104,7 +104,7 @@ Built to mirror the official Figma specifications with a pixel-perfect React/Tai
 
 ---
 
-## ?? Quickstart Guide
+## Quickstart Guide
 
 ### Prerequisites
 - Node.js (v18+)
@@ -168,13 +168,13 @@ npm run dev
 
 ---
 
-## ?? Testing & Verification Guide
+## Testing & Verification Guide
 
 ### 1. Test Scheduling an Email
 1. Open `http://localhost:5173`.
 2. Click **Compose**.
 3. Select a sender (e.g., `Oliver Brown`), input a recipient (or click **Upload Leads** with a CSV).
-4. Click the **Clock icon** (Send Later), pick a time 10–20 seconds into the future, or select **Tomorrow, 10:00 AM**.
+4. Click the **Clock icon** (Send Later), pick a time 10â€“20 seconds into the future, or select **Tomorrow, 10:00 AM**.
 5. Click **Schedule**.
 6. Switch to the **Scheduled** tab: notice the orange badge (e.g., `?? Tue 9:15:12 AM`).
 7. Once the time arrives, the BullMQ worker delivers the email via Ethereal SMTP, moves the item to **Sent**, and attaches an **Ethereal** preview link!
@@ -199,7 +199,10 @@ npm run dev
 
 ---
 
-## ?? Submission Details
+## Submission Details
 
 - **GitHub Repository**: Monorepo with `backend/` and `frontend/`.
 - **Collaborator Access**: Mitrajit and Yadav036.
+
+## DemoVideo link 
+https://drive.google.com/drive/folders/1WIt8ouKyNSmxMRIxECvmm3E89QMUoLX-?usp=drive_link
