@@ -25,6 +25,16 @@ app.use(express.json({ limit: "15mb" }));
 app.use(express.urlencoded({ extended: true, limit: "15mb" }));
 app.use(morgan("dev"));
 
+// Root check
+app.get("/", (req, res) => {
+  res.json({
+    name: "ReachInbox Email Scheduler API",
+    status: "ok",
+    health: "/health",
+    admin: "/admin/queues",
+  });
+});
+
 // Health check
 app.get("/health", (req, res) => {
   res.json({
