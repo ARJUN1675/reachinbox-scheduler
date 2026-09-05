@@ -1,8 +1,14 @@
 import axios from "axios";
 import { User, Sender, EmailJob, EmailCounts, SlackStatus } from "../types";
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
+  ? (import.meta.env.VITE_API_BASE_URL.endsWith("/api")
+      ? import.meta.env.VITE_API_BASE_URL
+      : `${import.meta.env.VITE_API_BASE_URL.replace(/\/$/, "")}/api`)
+  : "/api";
+
 const api = axios.create({
-  baseURL: "/api",
+  baseURL: API_BASE_URL,
 });
 
 api.interceptors.request.use((config) => {
