@@ -31,7 +31,7 @@ import { useAuth } from "../context/AuthContext";
 interface ComposeModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (isSentNow?: boolean) => void;
 }
 
 export const ComposeModal: React.FC<ComposeModalProps> = ({ isOpen, onClose, onSuccess }) => {
@@ -179,7 +179,8 @@ export const ComposeModal: React.FC<ComposeModalProps> = ({ isOpen, onClose, onS
         });
       }
 
-      onSuccess();
+      const isSentNow = !scheduledDateTime;
+      onSuccess(isSentNow);
       onClose();
     } catch (err: any) {
       setError(err.response?.data?.error || err.message || "Failed to schedule email");

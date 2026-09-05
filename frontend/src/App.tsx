@@ -173,6 +173,7 @@ export const App: React.FC = () => {
             email={selectedEmail}
             onBack={() => setSelectedEmail(null)}
             onToggleStar={handleToggleStar}
+            onCancel={handleCancelScheduled}
           />
         ) : activeTab === "queues" ? (
           <QueueBoard />
@@ -195,9 +196,13 @@ export const App: React.FC = () => {
       <ComposeModal
         isOpen={isComposeOpen}
         onClose={() => setIsComposeOpen(false)}
-        onSuccess={() => {
+        onSuccess={(isSentNow?: boolean) => {
+          if (isSentNow) {
+            setActiveTab("sent");
+          } else {
+            setActiveTab("scheduled");
+          }
           loadEmails();
-          setActiveTab("scheduled");
         }}
       />
 

@@ -125,21 +125,25 @@ export const EmailDetail: React.FC<EmailDetailProps> = ({
         </div>
 
         {/* Ethereal Real SMTP Banner */}
-        {(email.etherealPreviewUrl || email.status === "SENT") && (
+        {email.status === "SENT" && (
           <div className="mb-6 p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs text-emerald-800">
               <span className="font-semibold">📧 Real SMTP Delivery:</span>
               <span>Delivered via Ethereal Email test servers.</span>
             </div>
-            <a
-              href={email.etherealPreviewUrl || "https://ethereal.email/messages"}
-              target="_blank"
-              rel="noreferrer"
-              className="text-xs font-medium bg-[#00a651] hover:bg-[#008f45] text-white px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors shadow-sm"
-            >
-              <span>Open in Ethereal</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
+            {email.etherealPreviewUrl ? (
+              <a
+                href={email.etherealPreviewUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-xs font-medium bg-[#00a651] hover:bg-[#008f45] text-white px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors shadow-sm"
+              >
+                <span>Open in Ethereal</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            ) : (
+              <span className="text-xs text-emerald-600 italic">Preview link loading...</span>
+            )}
           </div>
         )}
 
