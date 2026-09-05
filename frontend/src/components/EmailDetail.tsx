@@ -1,59 +1,64 @@
 import React from "react";
-import { ArrowLeft, Star, Archive, Trash2, ChevronDown, ExternalLink, Paperclip, Clock } from "lucide-react";
+import { ArrowLeft, Star, Trash2, Archive, ExternalLink, Paperclip, Clock, CheckCircle } from "lucide-react";
 import { EmailJob } from "../types";
 
 interface EmailDetailProps {
   email: EmailJob;
   onBack: () => void;
-  onToggleStar: (id: string, e: React.MouseEvent) => void;
-  onDelete?: (id: string) => void;
+  onToggleStar: (id: string, e?: any) => void;
+  onCancel?: (id: string, e?: any) => void;
 }
 
 export const EmailDetail: React.FC<EmailDetailProps> = ({
   email,
   onBack,
   onToggleStar,
-  onDelete,
+  onCancel,
 }) => {
   const formatDate = (dateStr?: string | null) => {
     if (!dateStr) return "";
-    try {
-      const d = new Date(dateStr);
-      return d.toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-        hour12: true,
-      });
-    } catch {
-      return dateStr;
-    }
+    const d = new Date(dateStr);
+    return d.toLocaleString("en-US", {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    });
   };
 
-  const senderInitial = (email.senderName || email.senderEmail || "A").charAt(0).toUpperCase();
+  const getSenderInitial = () => {
+    if (email.senderName) return email.senderName.charAt(0).toUpperCase();
+    return email.senderEmail.charAt(0).toUpperCase();
+  };
 
   return (
-    <div className="flex-1 bg-white flex flex-col h-[calc(100vh-64px)] overflow-y-auto">
-      {/* Top action header (matching Figma Screenshot 5) */}
-      <div className="h-[60px] border-b border-gray-100 px-6 flex items-center justify-between shrink-0 bg-white sticky top-0 z-10">
-        <div className="flex items-center gap-3 overflow-hidden mr-4">
+    <div className="flex-1 bg-white flex flex-col h-[calc(100vh-64px)] overflow-hidden">
+      {/* Top Toolbar */}
+      <div className="h-[52px] border-b border-gray-200 px-6 flex items-center justify-between shrink-0 bg-white">
+        <div className="flex items-center gap-3">
           <button
             onClick={onBack}
-            className="p-1 hover:bg-gray-100 rounded text-gray-700 transition-colors"
+            className="p-1 text-gray-500 hover:text-gray-900 rounded transition-colors"
+            title="Back to list"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <h1 className="text-[16px] font-semibold text-gray-900 truncate tracking-tight">
-            {email.subject}
-            <span className="text-gray-400 font-normal ml-2 text-xs">| {email.id.substring(0, 14)}</span>
-          </h1>
+          <div className="flex items-center gap-2">
+            <h2 className="text-base font-bold text-gray-900 truncate max-w-[400px]">
+              {email.subject}
+            </h2>
+            <span className="text-xs text-gray-400 font-mono">
+              | {email.id.slice(0, 12)}-
+            </span>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 text-gray-400 shrink-0">
+        <div className="flex items-center gap-2 text-gray-400">
           <button
-            onClick={(e) => onToggleStar(email.id, e)}
-            className="p-2 hover:bg-gray-100 rounded-full transition-colors hover:text-amber-400"
+            onClick={() => onToggleStar(email.id)}
+            className="p-1.5 hover:text-amber-500 rounded transition-colors"
+            title={email.starred ? "Unstar" : "Star"}
           >
             <Star
               className={`w-4 h-4 ${
@@ -61,39 +66,43 @@ export const EmailDetail: React.FC<EmailDetailProps> = ({
               }`}
             />
           </button>
-          <button className="p-2 hover:bg-gray-100 rounded-full transition-colors hover:text-gray-700">
-            <Archive className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => onDelete && onDelete(email.id)}
-            className="p-2 hover:bg-gray-100 rounded-full transition-colors hover:text-red-600"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
+
+          {email.status === "SCHEDULED" && onCancel && (
+            <button
+              onClick={(e) => onCancel(email.id, e)}
+              className="p-1.5 hover:text-red-600 rounded transition-colors"
+              title="Cancel Scheduled Email"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Main Email View */}
-      <div className="max-w-4xl w-full mx-auto p-8 sm:p-10 flex-1">
-        {/* Sender Info Row */}
-        <div className="flex items-start justify-between mb-8">
+      {/* Main Email Content */}
+      <div className="flex-1 overflow-y-auto p-8 max-w-4xl mx-auto w-full">
+        {/* Header Metadata */}
+        <div className="flex items-start justify-between mb-8 pb-6 border-b border-gray-100">
           <div className="flex items-start gap-4">
-            {/* Green Initial Avatar (matching Figma 'A') */}
-            <div className="w-10 h-10 rounded-full bg-[#00a651] text-white flex items-center justify-center font-semibold text-[15px] shrink-0 shadow-sm">
-              {senderInitial}
+            {/* Avatar Circle */}
+            <div className="w-11 h-11 rounded-full bg-emerald-600 text-white flex items-center justify-center font-semibold text-lg shrink-0 shadow-sm">
+              {getSenderInitial()}
             </div>
 
             <div>
-              <div className="text-[15px] font-semibold text-gray-900 leading-tight">
-                {email.senderName || "Amanda Clark"}{" "}
-                <span className="text-xs font-normal text-gray-400 ml-1">
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-gray-900 text-base">
+                  {email.senderName || email.senderEmail.split("@")[0]}
+                </span>
+                <span className="text-xs text-gray-400">
                   &lt;{email.senderEmail}&gt;
                 </span>
               </div>
-
-              <div className="flex items-center gap-1 text-xs text-gray-400 mt-1 cursor-pointer hover:text-gray-600">
-                <span>to {email.recipientName || email.recipientEmail}</span>
-                <ChevronDown className="w-3 h-3" />
+              <div className="text-xs text-gray-500 mt-0.5 flex items-center gap-1">
+                <span>to</span>
+                <span className="font-medium text-gray-700">
+                  {email.recipientEmail}
+                </span>
               </div>
             </div>
           </div>
@@ -107,18 +116,23 @@ export const EmailDetail: React.FC<EmailDetailProps> = ({
                 <Clock className="w-3 h-3" /> Scheduled
               </span>
             )}
+            {email.status === "SENT" && (
+              <span className="inline-flex items-center gap-1 text-[11px] bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-medium mt-1">
+                <CheckCircle className="w-3 h-3" /> Sent
+              </span>
+            )}
           </div>
         </div>
 
         {/* Ethereal Real SMTP Banner */}
-        {email.etherealPreviewUrl && (
+        {(email.etherealPreviewUrl || email.status === "SENT") && (
           <div className="mb-6 p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs text-emerald-800">
-              <span className="font-semibold">?? Fake SMTP Test Inbox:</span>
+              <span className="font-semibold">📧 Real SMTP Delivery:</span>
               <span>Delivered via Ethereal Email test servers.</span>
             </div>
             <a
-              href={email.etherealPreviewUrl}
+              href={email.etherealPreviewUrl || "https://ethereal.email/messages"}
               target="_blank"
               rel="noreferrer"
               className="text-xs font-medium bg-[#00a651] hover:bg-[#008f45] text-white px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors shadow-sm"
@@ -135,7 +149,7 @@ export const EmailDetail: React.FC<EmailDetailProps> = ({
           dangerouslySetInnerHTML={{ __html: email.body }}
         />
 
-        {/* Attachments Section (matching Figma Screenshot 5 if attachments are present) */}
+        {/* Attachments Section */}
         {email.attachments && (email.attachments as any[]).length > 0 && (
           <div className="pt-6 border-t border-gray-100">
             <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-4 flex items-center gap-1.5">
