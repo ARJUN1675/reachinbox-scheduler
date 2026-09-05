@@ -45,4 +45,7 @@ export interface EmailCounts {
 export interface SlackStatus {
   connected: boolean;
   maskedUrl?: string | null;
+  oauthEnabled?: boolean;
+  webhookConfigured?: boolean;
 }
+

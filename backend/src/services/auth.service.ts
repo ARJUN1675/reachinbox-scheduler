@@ -66,25 +66,8 @@ export async function verifyGoogleIdToken(credential: string): Promise<{
     console.warn("[Google Auth] tokeninfo verification warning:", err.message);
   }
 
-  // 3. If decoding JWT payload fallback (standard base64 parse for offline demo)
-  try {
-    const parts = credential.split(".");
-    if (parts.length === 3) {
-      const payload = JSON.parse(Buffer.from(parts[1], "base64").toString("utf-8"));
-      if (payload.email) {
-        return {
-          email: payload.email,
-          name: payload.name || payload.email.split("@")[0],
-          avatar: payload.picture,
-          googleId: payload.sub || "google-" + Date.now(),
-        };
-      }
-    }
-  } catch (err) {
-    // ignore
-  }
-
-  throw new Error("Invalid or unverified Google token");
+  // If both verification methods fail, reject the token
+  throw new Error("Invalid or unverified Google token. Ensure GOOGLE_CLIENT_ID is set and the token is a valid Google ID token.");
 }
 
 export async function loginOrRegisterGoogleUser(data: {

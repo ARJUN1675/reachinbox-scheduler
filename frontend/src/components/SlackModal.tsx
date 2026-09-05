@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Slack, CheckCircle2, AlertTriangle, Send, X, ExternalLink } from "lucide-react";
+import { Slack, CheckCircle2, AlertTriangle, Send, X, ExternalLink, LogIn } from "lucide-react";
 import { slackApi } from "../lib/api";
 import { SlackStatus } from "../types";
 
@@ -12,12 +12,24 @@ interface SlackModalProps {
 export const SlackModal: React.FC<SlackModalProps> = ({ isOpen, onClose, onStatusChange }) => {
   const [status, setStatus] = useState<SlackStatus>({ connected: false });
   const [webhookUrl, setWebhookUrl] = useState("");
+  const [showManual, setShowManual] = useState(false);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       loadStatus();
+      // Check if we just returned from Slack OAuth
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("slack_connected") === "true") {
+        const channel = params.get("channel") || "your channel";
+        setMessage({ text: `✅ Slack connected to #${channel} via OAuth!`, type: "success" });
+        // Clean URL
+        window.history.replaceState({}, "", window.location.pathname);
+      } else if (params.get("slack_error")) {
+        setMessage({ text: `Slack connection failed: ${params.get("slack_error")}`, type: "error" });
+        window.history.replaceState({}, "", window.location.pathname);
+      }
     }
   }, [isOpen]);
 
@@ -33,16 +45,34 @@ export const SlackModal: React.FC<SlackModalProps> = ({ isOpen, onClose, onStatu
 
   if (!isOpen) return null;
 
-  const handleConnect = async (e: React.FormEvent) => {
+  // ── OAuth connect (primary flow) ────────────────────────────────────────────
+  const handleOAuthConnect = async () => {
+    setLoading(true);
+    setMessage(null);
+    try {
+      const res = await slackApi.getAuthorizeUrl();
+      // Redirect user to Slack's authorization page
+      window.location.href = res.authorizeUrl;
+    } catch (err: any) {
+      setMessage({
+        text: err.response?.data?.error || err.message || "Failed to start Slack OAuth",
+        type: "error",
+      });
+      setLoading(false);
+    }
+  };
+
+  // ── Manual webhook connect (fallback) ───────────────────────────────────────
+  const handleManualConnect = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!webhookUrl) return;
-
     setLoading(true);
     setMessage(null);
     try {
       const res = await slackApi.connectWebhook(webhookUrl);
       setMessage({ text: res.message || "Slack connected successfully!", type: "success" });
       setWebhookUrl("");
+      setShowManual(false);
       await loadStatus();
     } catch (err: any) {
       setMessage({
@@ -73,7 +103,7 @@ export const SlackModal: React.FC<SlackModalProps> = ({ isOpen, onClose, onStatu
     setMessage(null);
     try {
       await slackApi.testAlert();
-      setMessage({ text: "?? Live test alert delivered to your Slack channel!", type: "success" });
+      setMessage({ text: "🔔 Live test alert delivered to your Slack channel!", type: "success" });
     } catch (err: any) {
       setMessage({
         text: err.response?.data?.error || err.message || "Failed to send test alert",
@@ -195,41 +225,90 @@ export const SlackModal: React.FC<SlackModalProps> = ({ isOpen, onClose, onStatu
             </div>
           </div>
         ) : (
-          <form onSubmit={handleConnect} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">
-                Slack Incoming Webhook URL
-              </label>
-              <input
-                type="url"
-                required
-                value={webhookUrl}
-                onChange={(e) => setWebhookUrl(e.target.value)}
-                placeholder="https://hooks.slack.com/services/T.../B.../..."
-                className="w-full text-xs p-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-[#4A154B] focus:bg-white font-mono"
-              />
-              <p className="text-[11px] text-gray-400 mt-1.5 flex items-center gap-1">
-                <span>Create an incoming webhook in your Slack workspace in 1 minute.</span>
-                <a
-                  href="https://api.slack.com/messaging/webhooks"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-emerald-600 hover:underline flex items-center gap-0.5"
+          <div className="space-y-4">
+            {/* Primary: Slack OAuth Button */}
+            {!showManual && (
+              <div className="space-y-3">
+                <button
+                  type="button"
+                  onClick={handleOAuthConnect}
+                  disabled={loading || !status.oauthEnabled}
+                  className="w-full py-3 bg-[#4A154B] hover:bg-[#3d113e] disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition-colors shadow-sm flex items-center justify-center gap-2"
                 >
-                  <span>Slack docs</span>
-                  <ExternalLink className="w-2.5 h-2.5" />
-                </a>
-              </p>
-            </div>
+                  <LogIn className="w-4 h-4" />
+                  {loading ? "Redirecting to Slack…" : "Connect with Slack"}
+                </button>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-2.5 bg-[#4A154B] hover:bg-[#3d113e] text-white text-xs font-medium rounded-xl transition-colors shadow-sm"
-            >
-              {loading ? "Connecting..." : "Connect Slack"}
-            </button>
-          </form>
+                {!status.oauthEnabled && (
+                  <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2.5 flex items-start gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <span>
+                      OAuth is not configured (SLACK_CLIENT_ID missing). Use the manual webhook option below, or ask your admin to set up a Slack App.
+                    </span>
+                  </p>
+                )}
+
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 h-px bg-gray-200" />
+                  <span className="text-[11px] text-gray-400">or</span>
+                  <div className="flex-1 h-px bg-gray-200" />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowManual(true)}
+                  className="w-full py-2 text-xs text-gray-500 hover:text-gray-700 underline underline-offset-2"
+                >
+                  Paste Incoming Webhook URL manually
+                </button>
+              </div>
+            )}
+
+            {/* Fallback: Manual webhook URL */}
+            {showManual && (
+              <form onSubmit={handleManualConnect} className="space-y-3">
+                <button
+                  type="button"
+                  onClick={() => setShowManual(false)}
+                  className="text-xs text-gray-500 hover:text-gray-700 flex items-center gap-1 mb-1"
+                >
+                  ← Back
+                </button>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Slack Incoming Webhook URL
+                  </label>
+                  <input
+                    type="url"
+                    required
+                    value={webhookUrl}
+                    onChange={(e) => setWebhookUrl(e.target.value)}
+                    placeholder="https://hooks.slack.com/services/T.../B.../..."
+                    className="w-full text-xs p-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-[#4A154B] focus:bg-white font-mono"
+                  />
+                  <p className="text-[11px] text-gray-400 mt-1.5 flex items-center gap-1">
+                    <span>Create an incoming webhook in your Slack workspace.</span>
+                    <a
+                      href="https://api.slack.com/messaging/webhooks"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-emerald-600 hover:underline flex items-center gap-0.5"
+                    >
+                      <span>Slack docs</span>
+                      <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
+                  </p>
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-2.5 bg-[#4A154B] hover:bg-[#3d113e] text-white text-xs font-medium rounded-xl transition-colors shadow-sm"
+                >
+                  {loading ? "Connecting..." : "Connect Slack"}
+                </button>
+              </form>
+            )}
+          </div>
         )}
 
         <div className="mt-6 pt-4 border-t border-gray-100 flex justify-end">

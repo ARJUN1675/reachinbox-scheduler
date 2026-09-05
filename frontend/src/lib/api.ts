@@ -85,6 +85,10 @@ export const slackApi = {
     const res = await api.get<SlackStatus>("/slack/status");
     return res.data;
   },
+  getAuthorizeUrl: async () => {
+    const res = await api.get<{ authorizeUrl: string }>("/slack/oauth/authorize");
+    return res.data;
+  },
   connectWebhook: async (webhookUrl: string) => {
     const res = await api.post<{ success: boolean; message: string }>("/slack/webhook", { webhookUrl });
     return res.data;
